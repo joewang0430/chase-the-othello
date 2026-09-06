@@ -3,7 +3,7 @@
 Returns the final disc difference from the side to move, searched to the end of
 the game with no evaluation heuristic, so the value is exact.
 
-This is a readable reference implementation in pure Python. It is fast enough for
+This is a readable reference implementation. It is fast enough for
 the last handful of empty squares; deeper positions want a compiled solver.
 """
 from search import FULL, apply_move, legal_moves, popcount
