@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""numpy 向量化的位棋盘运算 —— gen2 数据转换与训练加载共用。
+"""Vectorised bitboard operations (numpy, uint64).
 
-正确性口径: 本文件不是真理来源, 文末 _ScalarRef 里的逐位标量实现才是。
-本文件的每个函数都必须通过 selftest() 与标量实现的全量对拍(随机 + 边界),
-转换器在启动时会强制跑一遍 selftest, 不过不了直接拒绝干活。
+The scalar implementation in _ScalarRef is the reference; selftest() checks
+every function here against it on random and edge-case boards.
 
-对称群: 恒等 / 两条对角镜像 / 180°(黑白棋初始四子的稳定子群, 90° 旋转不是对称)。
-命名沿用那边: mirror_up = 反对角线 (r,c)->(7-c,7-r), mirror_down = 主对角线 (r,c)->(c,r)。
+Symmetry group: identity, the two diagonal mirrors, and 180-degree rotation
+(the stabiliser of the initial position; 90-degree rotations are not symmetries).
+mirror_up: (r,c)->(7-c,7-r).  mirror_down: (r,c)->(c,r).
 """
 import numpy as np
 
@@ -22,16 +22,16 @@ NOT_FILE_A = _c(0xfefefefefefefefe)
 NOT_FILE_H = _c(0x7f7f7f7f7f7f7f7f)
 FULL = _c(0xffffffffffffffff)
 
-# 八个方向的 (位移量, 越界掩码)。位序: i = r*8 + c, c 随位增加向右。
+# (shift, wrap mask, direction) for the eight rays. Bit index i = r*8 + c.
 _DIRS = (
-    (_c(1),  NOT_FILE_A, 'l'),   # 东: <<1, 结果不能落在 A 列
-    (_c(1),  NOT_FILE_H, 'r'),   # 西: >>1
-    (_c(8),  FULL,       'l'),   # 南: <<8
-    (_c(8),  FULL,       'r'),   # 北: >>8
-    (_c(9),  NOT_FILE_A, 'l'),   # 东南
-    (_c(9),  NOT_FILE_H, 'r'),   # 西北
-    (_c(7),  NOT_FILE_H, 'l'),   # 西南
-    (_c(7),  NOT_FILE_A, 'r'),   # 东北
+    (_c(1),  NOT_FILE_A, 'l'),   # E
+    (_c(1),  NOT_FILE_H, 'r'),   # W
+    (_c(8),  FULL,       'l'),   # S
+    (_c(8),  FULL,       'r'),   # N
+    (_c(9),  NOT_FILE_A, 'l'),   # SE
+    (_c(9),  NOT_FILE_H, 'r'),   # NW
+    (_c(7),  NOT_FILE_H, 'l'),   # SW
+    (_c(7),  NOT_FILE_A, 'r'),   # NE
 )
 
 
@@ -42,7 +42,7 @@ def _shift(b, amt, mask, side):
 
 
 def legal_moves_np(my, opp):
-    """与 _ScalarRef.legal_moves 逐位等价, 输入输出均为 uint64 ndarray。"""
+    """Legal-move bitboards for arrays of positions. Matches _ScalarRef.legal_moves."""
     my = np.asarray(my, dtype=np.uint64)
     opp = np.asarray(opp, dtype=np.uint64)
     empty = ~(my | opp)
@@ -56,7 +56,7 @@ def legal_moves_np(my, opp):
 
 
 def mirror_down_np(x):
-    """主对角线镜像 (r,c)->(c,r)  [flipDiagA1H8]"""
+    """Mirror across the main diagonal, (r,c)->(c,r)."""
     x = np.asarray(x, dtype=np.uint64).copy()
     k1 = _c(0x5500550055005500)
     k2 = _c(0x3333000033330000)
@@ -71,7 +71,7 @@ def mirror_down_np(x):
 
 
 def mirror_up_np(x):
-    """反对角线镜像 (r,c)->(7-c,7-r)  [flipDiagA8H1]"""
+    """Mirror across the anti-diagonal, (r,c)->(7-c,7-r)."""
     x = np.asarray(x, dtype=np.uint64).copy()
     k1 = _c(0xaa00aa00aa00aa00)
     k2 = _c(0xcccc0000cccc0000)
@@ -86,9 +86,9 @@ def mirror_up_np(x):
 
 
 def rot180_np(x):
-    """180° 旋转 = 上下翻(字节交换) + 每字节内位反转"""
+    """Rotate 180 degrees: byte swap, then reverse the bits within each byte."""
     x = np.asarray(x, dtype=np.uint64)
-    x = x.byteswap()                       # 上下翻
+    x = x.byteswap()
     k1 = _c(0x5555555555555555)
     k2 = _c(0x3333333333333333)
     k4 = _c(0x0f0f0f0f0f0f0f0f)
@@ -103,11 +103,11 @@ TRANSFORMS = (('identity', lambda a: np.asarray(a, dtype=np.uint64).copy()),
 
 
 def selftest(n=200000, seed=20260901, verbose=True):
-    """与文末 _ScalarRef 的逐位标量实现全量对拍。返回 True/False。"""
+    """Compare every function against _ScalarRef. Returns True on success."""
     O = _ScalarRef
 
     rng = np.random.default_rng(seed)
-    # 随机盘: 每格 空/我/彼 三态; 外加边界样例
+    # Random boards (each square empty/mine/theirs) plus edge cases.
     r = rng.integers(0, 3, size=(n, 64), dtype=np.uint8)
     weights = np.left_shift(np.ones(64, dtype=np.uint64), np.arange(64, dtype=np.uint64))
     my = ((r == 1).astype(np.uint64) * weights).sum(axis=1, dtype=np.uint64)
@@ -130,14 +130,14 @@ def selftest(n=200000, seed=20260901, verbose=True):
             if int(got[i]) != want:
                 ok = False
                 if verbose:
-                    print("  [FAIL] %s: 样本 %d 不符" % (name, i))
+                    print("  [FAIL] %s: sample %d differs" % (name, i))
                 break
-        # 群性质(全量): 自反 fn(fn(x))==x
+        # Involution: fn(fn(x)) == x.
         if not np.array_equal(fn(got), my):
             ok = False
             if verbose:
-                print("  [FAIL] %s: 二次作用不还原" % name)
-    # 群性质(全量): up∘down == rot180
+                print("  [FAIL] %s: not an involution" % name)
+    # up . down == rot180.
     if not np.array_equal(mirror_up_np(mirror_down_np(my)), rot180_np(my)):
         ok = False
         if verbose:
@@ -148,24 +148,24 @@ def selftest(n=200000, seed=20260901, verbose=True):
         if int(lg[i]) != O.legal_moves(int(my[i]), int(opp[i])):
             ok = False
             if verbose:
-                print("  [FAIL] legal_moves: 样本 %d 不符" % i)
+                print("  [FAIL] legal_moves: sample %d differs" % i)
             break
-    # 合法着法与对称可交换(全量): legal(T(my),T(opp)) == T(legal(my,opp))
+    # Legal moves commute with the symmetries: legal(T(my),T(opp)) == T(legal(my,opp)).
     for name, fn in TRANSFORMS:
         if name == 'identity':
             continue
         if not np.array_equal(legal_moves_np(fn(my), fn(opp)), fn(lg)):
             ok = False
             if verbose:
-                print("  [FAIL] legal 与 %s 不可交换" % name)
+                print("  [FAIL] legal_moves does not commute with %s" % name)
     if verbose:
-        print("bitops selftest: %s (%d 随机盘 + 边界样例; 标量抽查 %d, 群性质全量)"
-              % ("PASS" if ok else "**FAIL**", n, len(sample)))
+        print("bitops selftest: %s (%d random boards + edge cases; %d scalar checks)"
+              % ("PASS" if ok else "FAIL", n, len(sample)))
     return ok
 
 
 class _ScalarRef(object):
-    """逐位的标量参考实现, 只用于 selftest 对拍。慢, 但每一步都能用眼睛核对。"""
+    """Bit-by-bit scalar reference used only by selftest."""
     FULL_MASK = 0xffffffffffffffff
     NOT_FILE_A = 0xfefefefefefefefe
     NOT_FILE_H = 0x7f7f7f7f7f7f7f7f
@@ -189,7 +189,7 @@ class _ScalarRef(object):
 
     @staticmethod
     def legal_moves(my, opp):
-        """返回 my 方全部合法着点的位棋盘"""
+        """Bitboard of legal moves for the side to move."""
         R = _ScalarRef
         empty = ~(my | opp) & R.FULL_MASK
         if empty == 0:
@@ -207,7 +207,7 @@ class _ScalarRef(object):
 
     @staticmethod
     def _mirror_up(bb):
-        """反对角线镜像 (r,c)->(7-c,7-r)"""
+        """(r,c)->(7-c,7-r)"""
         res = 0
         while bb:
             lsb = bb & -bb
@@ -219,7 +219,7 @@ class _ScalarRef(object):
 
     @staticmethod
     def _mirror_down(bb):
-        """主对角线镜像 (r,c)->(c,r)"""
+        """(r,c)->(c,r)"""
         res = 0
         while bb:
             lsb = bb & -bb
@@ -231,7 +231,7 @@ class _ScalarRef(object):
 
     @staticmethod
     def _rot180(bb):
-        """180°旋转 (r,c)->(7-r,7-c)"""
+        """(r,c)->(7-r,7-c)"""
         res = 0
         while bb:
             lsb = bb & -bb

@@ -1,22 +1,16 @@
+"""Residual policy/value network for Othello.
+
+Input: 4 planes of 8x8 (own stones, opponent stones, empty squares, legal moves).
+Output: policy logits over the 64 squares and a value in [-1, 1].
+"""
 import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-"""Othello NN (128 channels, 8 residual blocks)
-Inputs (4 planes, 8x8):
-  0: current player's stones (my)
-  1: opponent stones (opp)
-  2: empty squares (empty)
-  3: legal moves for current player (legal)
-Outputs:
-  - policy: logits over 64 board positions (no pass)
-  - value: scalar in [-1, 1]
-"""
-
 INPUT_PLANES = 4
 
-# Shared scratch buffer to avoid small allocations (single-thread safe in our setting)
+# Shared scratch buffer; not thread-safe.
 _INPUT_BUFFER = torch.zeros((INPUT_PLANES, 8, 8), dtype=torch.float32)
 
 
@@ -86,10 +80,10 @@ class ResidualBlock(nn.Module):
 
 
 class Net(nn.Module):
-    """8-block residual network with 128 channels.
+    """Residual trunk with separate policy and value heads.
 
     Policy head: 1x1 Conv(C->8) -> BN -> ReLU -> FC(512->256->64)
-    Value  head: 1x1 Conv(C->4) -> BN -> ReLU -> FC(256->256->128->1) with tanh
+    Value  head: 1x1 Conv(C->4) -> BN -> ReLU -> FC(256->256->128->1) -> tanh
     """
 
     def __init__(self, channels: int = 128, n_blocks: int = 8):
