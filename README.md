@@ -1,4 +1,4 @@
-# Chase
+<h1><img src="docs/chase-logo.svg" alt="" height="40" align="center">&nbsp;Chase</h1>
 
 An Othello engine built from residual policy–value networks, PUCT tree search and an exact
 endgame solver. The networks are trained by supervised learning on engine-labelled positions.
