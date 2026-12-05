@@ -40,6 +40,8 @@ equal-time comparison. At equal time, Edax is much stronger.
 
 </details>
 
+On the [Botzone](https://en.botzone.org.cn/game/ranklist/53e1db360003e29c2ba227b8?page=0) Reversi ladder run by Peking University, Chase ranked 3rd of 744 bots as of December 5, 2026.
+
 ## How it works
 
 **Networks.** The game is split by disc count, and each stage has its own network: a residual

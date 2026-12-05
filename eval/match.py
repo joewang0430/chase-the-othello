@@ -155,8 +155,7 @@ def main():
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     if tasks:
-        if not args.weights:
-            load_nets(None)   # download once before the workers start
+        load_nets(args.weights)   # fail here, not in a worker the pool would keep restarting
         with mp.get_context("spawn").Pool(args.workers, _init, (args,)) as pool, open(args.out, "a") as f:
             for r in pool.imap_unordered(play_game, tasks):
                 f.write(json.dumps(r) + "\n")

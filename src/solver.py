@@ -5,6 +5,9 @@ the game with no evaluation heuristic, so the value is exact.
 
 This is a readable reference implementation. It is fast enough for
 the last handful of empty squares; deeper positions want a compiled solver.
+Inside Searcher it runs at every new leaf near the end of the game, where pure
+Python slows long searches down badly. For real play, pass the compiled solver
+in eval/endgame.py instead: it returns the same values, much faster.
 """
 from search import FULL, apply_move, legal_moves, popcount
 

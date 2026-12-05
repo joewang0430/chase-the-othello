@@ -104,6 +104,8 @@ class Searcher(object):
             its nearest neighbour. Stage by disc count: <=25, 26-39, >=40.
     solve:  optional callable (my, opp) -> +1/0/-1 exact result for the side to move,
             or None. Used once a position has at most `solver_empties` empty squares.
+            solver.solve_sign works but is slow here; eval/endgame.solve_sign is the
+            compiled equivalent.
     """
 
     def __init__(self, nets, solve=None, c_puct=2.0, prior_floor=0.03,
