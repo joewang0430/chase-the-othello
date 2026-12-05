@@ -3,6 +3,7 @@
 An Othello engine built from residual policy–value networks, PUCT tree search and an exact
 endgame solver. The networks are trained by supervised learning on engine-labelled positions.
 
+Play it in your browser: [chase.wangjue.me](https://chase.wangjue.me)  
 Weights: [huggingface.co/unlightedjoe/chase-othello](https://huggingface.co/unlightedjoe/chase-othello)
 
 ## Results
@@ -71,7 +72,7 @@ Hugging Face has the details.
 ```bash
 git clone https://github.com/joewang0430/chase-the-othello
 cd chase-the-othello
-pip install torch safetensors huggingface_hub
+pip install -r requirements.txt
 ```
 
 ```python
@@ -96,6 +97,18 @@ move = engine.search(black, white, sims=1000)
 print("abcdefgh"[move % 8] + str(move // 8 + 1))   # e3
 ```
 
+## Reproducing the results
+
+Install [Edax](https://github.com/abulmo/edax-reversi) 4.6 and a C compiler; the solver in
+`eval/endgame.c` is built automatically on first use. Each cell of the table is one command:
+
+```bash
+python eval/match.py --edax /path/to/edax --level 10 --sims 400 --out results/n400_L10.jsonl
+```
+
+`--sims 0` plays the network alone. Each game starts fresh players, so a run can be stopped and
+rerun with the same command; finished games in `--out` are skipped.
+
 ## Repository
 
 | Path | Contents |
@@ -104,6 +117,9 @@ print("abcdefgh"[move % 8] + str(move // 8 + 1))   # e3
 | `src/net.py` | Network definition |
 | `src/solver.py` | Exact endgame solver (negamax, alpha-beta, PVS); a readable reference, fast for the last few empty squares |
 | `src/bitops.py` | Vectorised bitboard operations and the symmetry group, with a self-test |
+| `eval/match.py` | Plays Chase against Edax and reports the score with a Wilson interval |
+| `eval/edax.py` | Edax driver over its text protocol |
+| `eval/endgame.c`, `eval/endgame.py` | Compiled exact solver used as the referee and for leaf values in matches |
 | `openings/xot100.jsonl` | The 100 evaluation openings |
 | `docs/` | Result figures |
 
